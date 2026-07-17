@@ -1,0 +1,10 @@
+name: login_and_search
+steps:
+  - goto: "{base}"
+  - fill: { object: username, value: demo }
+  - fill: { object: password, value: secret123 }
+  - click: { object: sign_in }
+  - expect_text: { object: welcome, contains: "Welcome back" }
+  - fill: { object: search_box, value: playwright }
+  - click: { object: search_btn }
+  - expect_text: { object: results, contains: "playwright" }

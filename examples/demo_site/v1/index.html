@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Acme Portal v1</title></head>
+<body>
+  <h1 id="page-title">Acme Customer Portal</h1>
+
+  <form id="login-form" onsubmit="return login(event)">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" placeholder="Enter username">
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" placeholder="Enter password">
+
+    <button id="sign-in" data-testid="sign-in" type="submit">Sign in</button>
+  </form>
+
+  <div id="welcome" role="status" style="display:none">Welcome back, demo user!</div>
+
+  <section id="search-area" style="display:none">
+    <label for="search-box">Search orders</label>
+    <input id="search-box" name="q" type="text" placeholder="Search orders">
+    <button id="search-btn" data-testid="search-btn" type="button" onclick="search()">Search</button>
+    <div id="results" role="status" style="min-height:1.2em"></div>
+  </section>
+
+  <script>
+    function login(e) {
+      e.preventDefault();
+      document.getElementById('welcome').style.display = 'block';
+      document.getElementById('search-area').style.display = 'block';
+      return false;
+    }
+    function search() {
+      const q = document.getElementById('search-box').value;
+      document.getElementById('results').innerText = 'Results for: ' + q;
+    }
+  </script>
+</body>
+</html>

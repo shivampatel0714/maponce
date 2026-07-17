@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Acme Portal v2 (redesigned)</title></head>
+<body>
+  <!-- v2: front-end team renamed ids, dropped data-testids, and restructured
+       the DOM. Every selector mapped on v1 is now broken - labels and
+       accessible names survive, which is what the healing ladder keys on. -->
+  <header><h1 id="hero-heading">Acme Customer Portal</h1></header>
+
+  <main class="auth-panel">
+    <form id="auth" onsubmit="return login(event)">
+      <div class="field">
+        <label for="user-email">Username</label>
+        <input id="user-email" name="login_user" type="text" placeholder="Enter username">
+      </div>
+      <div class="field">
+        <label for="user-secret">Password</label>
+        <input id="user-secret" name="login_pass" type="password" placeholder="Enter password">
+      </div>
+      <button class="btn-primary" type="submit">Sign in</button>
+    </form>
+
+    <div class="banner" id="greeting" role="status" style="display:none">Welcome back, demo user!</div>
+
+    <section class="orders" id="order-tools" style="display:none">
+      <label for="order-query">Search orders</label>
+      <input id="order-query" name="query" type="text" placeholder="Search orders">
+      <button class="btn-secondary" type="button" onclick="search()">Search</button>
+      <div id="order-results" role="status" style="min-height:1.2em"></div>
+    </section>
+  </main>
+
+  <script>
+    function login(e) {
+      e.preventDefault();
+      document.getElementById('greeting').style.display = 'block';
+      document.getElementById('order-tools').style.display = 'block';
+      return false;
+    }
+    function search() {
+      const q = document.getElementById('order-query').value;
+      document.getElementById('order-results').innerText = 'Results for: ' + q;
+    }
+  </script>
+</body>
+</html>
