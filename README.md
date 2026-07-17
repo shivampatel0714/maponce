@@ -81,8 +81,9 @@ ACME_PASSWORD=demo maponce run login_flow.yaml -r repo.yaml
 #    through the free rungs, pass the flow, and write the fixes back.
 ACME_PASSWORD=demo maponce run login_flow.yaml -r repo.yaml --base "file:///$(pwd)/demo_site/v2/index.html"
 
-# 4. Token economics
+# 4. Token economics  (add --html for a self-contained dashboard)
 maponce stats
+maponce stats --html          # -> maponce_stats.html
 ```
 
 With an Anthropic API key (`export ANTHROPIC_API_KEY=...`):
@@ -192,6 +193,44 @@ objects:
         - {at: '2026-07-14T22:11:04+00:00', rung: fuzzy, selector: '#user-email'}
       last_verified: '2026-07-14T22:11:04+00:00'
 ```
+
+## Business rules & control flow
+
+Recorded flows aren't just linear scripts — they carry a small, **deterministic**
+control-flow vocabulary, so an AI-authored automation can encode real business
+rules that then run as code at 0 tokens:
+
+```yaml
+data:
+  invoices:
+    - { id: "A-1", amount: "500" }
+    - { id: "A-2", amount: "125" }
+steps:
+  - for_each: { data: invoices, as: inv }              # loop over data
+    do:
+      - fill: { object: invoice_id, value: "{inv.id}" }   # {var} interpolation
+      - if: { object: past_due_banner, exists: true }      # branch on the page
+        then:
+          - click: { object: pay_now }
+        else:
+          - click: { object: skip }
+  - run: mypkg.reconcile        # escape hatch: call func(page, context) in Python
+```
+
+- **`if` / `then` / `else`** — condition on an object's presence (`exists`) or text
+  (`contains`); existence checks are deterministic and never spend AI tokens.
+- **`for_each` / `do`** — iterate a named data list, binding each row.
+- **`{var}` / `{row.field}` / `{base}`** — interpolation in `fill` values and `goto`.
+- **`run: module.func`** — the escape hatch to Python (`func(page, context)`) for
+  anything the declarative steps don't cover. "Fall back to code" is a first-class
+  exit, not an afterthought — reach for it rather than growing a DSL. (It executes
+  whatever the flow names, so only run trusted flows.)
+
+## Observability
+
+`maponce stats` summarizes the token economics across runs; `maponce stats --html`
+renders a self-contained, theme-aware dashboard (KPI tiles, tokens-used-vs-avoided,
+a per-run table) with zero external dependencies — open it straight in a browser.
 
 ## Housing credentials
 

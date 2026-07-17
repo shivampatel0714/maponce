@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 from . import __version__
 from .credentials import CredentialError, default_provider, mask, store_credential
 from .mapper import build_repo
-from .metrics import Metrics, stats
+from .metrics import Metrics, stats, stats_html
 from .repo import Repo
 from .runner import run_flow
 
@@ -86,11 +86,16 @@ def main(argv=None) -> int:
 
     s = sub.add_parser("stats", help="summarize the metrics log")
     s.add_argument("-l", "--log", default="maponce_metrics.jsonl")
+    s.add_argument("--html", nargs="?", const="maponce_stats.html", default=None,
+                   help="write a self-contained HTML dashboard (optional path)")
 
     args = ap.parse_args(argv)
 
     if args.cmd == "stats":
-        print(json.dumps(stats(args.log), indent=2))
+        if args.html:
+            print("wrote", stats_html(args.log, args.html))
+        else:
+            print(json.dumps(stats(args.log), indent=2))
         return 0
 
     if args.cmd == "creds":

@@ -1,0 +1,23 @@
+name: search_each
+# A recorded flow can carry deterministic business rules - loop over data,
+# branch on what's on the page, interpolate values - all replayed at 0 tokens.
+credentials:
+  backends: [env, windows]
+data:
+  queries:
+    - { term: playwright }
+    - { term: invoices }
+steps:
+  - goto: "{base}"
+  - fill: { object: username, value: demo }
+  - fill: { object: password, value: "cred:ACME_PASSWORD" }
+  - click: { object: sign_in }
+  - expect_text: { object: welcome, contains: "Welcome back" }
+  - for_each: { data: queries, as: q }
+    do:
+      - fill: { object: search_box, value: "{q.term}" }
+      - click: { object: search_btn }
+      - expect_text: { object: results, contains: "{q.term}" }
+  - if: { object: results, contains: "invoices" }
+    then:
+      - expect_text: { object: results, contains: "Results for" }
