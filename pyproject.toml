@@ -18,11 +18,13 @@ dependencies = [
 [project.optional-dependencies]
 ai = ["anthropic>=0.40"]
 creds = ["keyring>=24"]          # Windows Credential Manager backend
-all = ["anthropic>=0.40", "keyring>=24"]
-dev = ["pytest>=8.0"]
+mcp = ["mcp>=1.2"]               # expose maponce as an MCP server
+all = ["anthropic>=0.40", "keyring>=24", "mcp>=1.2"]
+dev = ["pytest>=8.0", "mcp>=1.2"]
 
 [project.scripts]
 maponce = "maponce.cli:main"
+maponce-mcp = "maponce.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from .credentials import ChainProvider, default_provider, mask
+from .credentials import ChainProvider, CredentialError, default_provider, mask
 from .healer import _CANDIDATE_JS, _candidate_selector
 from .metrics import Metrics
 from .prompts import RECORD_SYSTEM, RECORD_TOOLS
@@ -138,6 +138,25 @@ class SecretPrompter:
         )
         if not value:
             raise ValueError("empty secret value")
+        return name, value
+
+
+class NonInteractiveSecretPrompter(SecretPrompter):
+    """Secret prompter for non-interactive contexts (e.g. the MCP server), where
+    there is no terminal to prompt on. The value must already exist in a backend
+    under the field's UPPER_SNAKE name; otherwise recording fails with a clear
+    error rather than blocking on input."""
+
+    def secret(self, label: str) -> tuple[str, str]:
+        from .mapper import _slug
+        name = (_slug(label) or "secret").upper()
+        value = self.provider.get(name)
+        if value is None:
+            raise CredentialError(
+                f"secret '{name}' (for field '{label}') is not set in backends "
+                f"{self.provider.describe()}; set it before recording, e.g. "
+                f"`maponce creds set {name}` or export {name}=..."
+            )
         return name, value
 
 

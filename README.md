@@ -120,6 +120,34 @@ and records only `cred:NAME`. The password never reaches the model or the YAML.
 > mode (you click through once, AI adds naming/assertions/rules) is the natural
 > next step and reuses the same object-registration path.
 
+## Use it as an MCP server
+
+maponce also speaks the **Model Context Protocol**, so any MCP host (Claude
+Desktop, an agent runtime) can call it as a tool — record or map an automation
+once, then replay it deterministically at zero token cost, behind standard tool
+calls.
+
+```bash
+pip install 'maponce[mcp]'   # add 'ai' for record mode
+maponce-mcp                  # stdio transport
+```
+
+Register it with Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "maponce": { "command": "maponce-mcp" }
+  }
+}
+```
+
+Exposed tools: `map_page`, `run_flow`, `record_flow`, `stats`,
+`credential_backends`. Secret handling is identical to the CLI — `record_flow`
+writes `cred:NAME`, never values, and resolves them from a backend at runtime.
+Playwright's sync API can't run inside the server's event loop, so each browser
+tool hops to a worker thread.
+
 ## The healing ladder
 
 1. **Stored selectors** — the ordered ladder in the repo, most stable first
