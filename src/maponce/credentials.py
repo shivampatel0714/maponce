@@ -131,6 +131,23 @@ class WindowsCredentialProvider:
             raise CredentialError(f"no stored credential named '{key}'") from e
 
 
+class DictProvider:
+    """In-memory credentials. Used to carry the values a recording just used into
+    its verify pass, so verification reproduces without persisting any secret to
+    a backend. Not part of the named-backend registry."""
+
+    name = "memory"
+
+    def __init__(self, data: dict[str, str] | None = None) -> None:
+        self.data = dict(data or {})
+
+    def available(self) -> bool:
+        return True
+
+    def get(self, key: str) -> str | None:
+        return self.data.get(key)
+
+
 class ChainProvider:
     """Resolve a key from the first backend that has it. Unavailable backends
     (e.g. `windows` off-Windows or without keyring) are dropped silently."""

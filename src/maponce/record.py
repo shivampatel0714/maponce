@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-from .credentials import ChainProvider, CredentialError, default_provider, mask
+from .credentials import ChainProvider, CredentialError, DictProvider, default_provider, mask
 from .healer import _CANDIDATE_JS, _candidate_selector
 from .metrics import Metrics
 from .prompts import RECORD_SYSTEM, RECORD_TOOLS
@@ -171,6 +171,7 @@ class _Recorder:
         self.base_url = base_url
         self.prompter = prompter
         self.steps: list[dict] = [{"goto": "{base}"}]
+        self.secrets: dict[str, str] = {}  # cred name -> value, for the verify pass only
 
     def digest(self) -> list[dict]:
         return _digest_for_model(self.page.evaluate(_CANDIDATE_JS))
@@ -226,6 +227,7 @@ class _Recorder:
             if tool == "fill":
                 if args.get("is_secret"):
                     cred, value = self.prompter.secret(name or obj_key)
+                    self.secrets[cred] = value  # kept in memory for verify; never written
                     loc.fill(value)
                     self.steps.append(
                         compile_fill_step(obj_key, secret=True, cred_name=cred))
@@ -258,12 +260,46 @@ class _Recorder:
             return self._result(False, f"action error: {e}"), False
 
 
+def _verify_flow(browser, repo: Repo, flow_path, base_url: str, provider) -> dict:
+    """Replay the just-recorded flow on a FRESH browser context with AI healing
+    OFF, to prove it reproduces deterministically (0 tokens). A fresh context
+    means no carried-over login/session state, so the recorded steps have to
+    re-establish everything themselves. Failures are reported, not raised."""
+    from .runner import run_flow
+
+    vm = Metrics()
+    ctx = browser.new_context()
+    vpage = ctx.new_page()
+    try:
+        err = None
+        try:
+            rec = run_flow(vpage, repo, flow_path, base_url=base_url,
+                           allow_ai=False, metrics=vm, provider=provider)
+            ok = bool(rec["ok"])
+        except Exception as e:
+            ok = False
+            err = str(e)
+        result = {
+            "ok": ok,
+            "steps": vm.steps,
+            "heals": len(vm.heals),
+            "ai_calls": vm.ai_calls,
+            "tokens_used": vm.tokens_used,
+        }
+        if err:
+            result["error"] = err
+        return result
+    finally:
+        ctx.close()
+
+
 def record_flow(goal: str, url: str, repo_path: str | Path = "repo.yaml",
                 flow_path: str | Path = "flow.yaml", *, model: str | None = None,
                 headed: bool = True, backends: list[str] | None = None,
-                prompter: SecretPrompter | None = None,
+                prompter: SecretPrompter | None = None, verify: bool = True,
                 metrics: Metrics | None = None, max_turns: int = MAX_TURNS) -> dict:
-    """Drive the browser with Claude to author a replayable flow + object repo.
+    """Drive the browser with Claude to author a replayable flow + object repo,
+    then (by default) verify it replays deterministically at 0 tokens.
 
     Returns a summary dict. Requires Playwright and (for the AI loop) an Anthropic
     API key; see `pip install 'maponce[ai,creds]'`.
@@ -280,6 +316,7 @@ def record_flow(goal: str, url: str, repo_path: str | Path = "repo.yaml",
 
     repo = Repo(path=repo_path, base_url=url)
     flow_name = Path(flow_path).stem
+    verify_result = None
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=not headed)
@@ -319,18 +356,24 @@ def record_flow(goal: str, url: str, repo_path: str | Path = "repo.yaml",
                 messages.append({"role": "user", "content": results})
                 if finished:
                     break
+
+            # Persist artifacts, then verify while the browser is still open.
+            repo.save()
+            flow = {"name": flow_name, "steps": rec.steps}
+            if backends:
+                flow["credentials"] = {"backends": backends}
+            Path(flow_path).write_text(
+                yaml.safe_dump(flow, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+            if verify:
+                # layer the just-used secrets over the backend chain (in-memory only)
+                vprovider = ChainProvider([DictProvider(rec.secrets), *provider.providers])
+                verify_result = _verify_flow(browser, repo, flow_path, url, vprovider)
         finally:
             browser.close()
 
-    repo.save()
-    flow = {"name": flow_name, "steps": rec.steps}
-    if backends:
-        flow["credentials"] = {"backends": backends}
-    Path(flow_path).write_text(
-        yaml.safe_dump(flow, sort_keys=False, allow_unicode=True), encoding="utf-8")
-
     record = metrics.flush(flow_name, url, finished)
-    return {
+    summary = {
         "flow": str(flow_path),
         "repo": str(repo_path),
         "objects": len(repo.objects),
@@ -338,3 +381,6 @@ def record_flow(goal: str, url: str, repo_path: str | Path = "repo.yaml",
         "finished": finished,
         "tokens_used": record["tokens_used"],
     }
+    if verify:
+        summary["verified"] = verify_result
+    return summary

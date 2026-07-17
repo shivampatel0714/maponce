@@ -23,12 +23,13 @@ def _ai_client_or_none(allow_ai: bool):
 
 
 def run_flow(page, repo: Repo, flow_path: str | Path, base_url: str | None = None,
-             allow_ai: bool = True, metrics: Metrics | None = None) -> dict:
+             allow_ai: bool = True, metrics: Metrics | None = None,
+             provider=None) -> dict:
     flow = yaml.safe_load(Path(flow_path).read_text(encoding="utf-8"))
     base = base_url or repo.base_url
     metrics = metrics or Metrics()
     ai_client = _ai_client_or_none(allow_ai)
-    creds = default_provider((flow.get("credentials") or {}).get("backends"))
+    creds = provider or default_provider((flow.get("credentials") or {}).get("backends"))
     repo_dirty = False
 
     def target(key: str):

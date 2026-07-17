@@ -111,6 +111,14 @@ This is the whole thesis as a workflow: **use the LLM at build time, keep the
 runtime deterministic.** The recording is the one-time AI cost the architecture
 is built to amortize; the replay is free.
 
+**Recording verifies itself.** As soon as it's authored, the flow is replayed on
+a *fresh* browser context with AI healing turned **off** — so the recorded steps
+have to re-establish state from scratch. If it reproduces at 0 tokens the
+recording is trustworthy; the summary reports `verified: {ok, steps, heals,
+ai_calls, tokens_used}`, and a recording that can't replay itself deterministically
+is flagged rather than silently shipped (`--no-verify` to skip). Secrets typed at
+record time are kept in memory only for this pass — never persisted to run it.
+
 Secrets are handled at the boundary: when Claude targets a password/secret field
 it sets `is_secret=true` and is given **no value** — maponce injects the real
 value locally (from a credential backend or a hidden prompt) to drive the page,

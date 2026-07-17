@@ -7,6 +7,7 @@ import pytest
 from maponce.credentials import (
     ChainProvider,
     CredentialError,
+    DictProvider,
     EnvProvider,
     cred_name,
     default_provider,
@@ -93,3 +94,12 @@ def test_resolve_value_missing_raises():
 def test_unknown_backend_raises():
     with pytest.raises(CredentialError):
         default_provider(["not-a-backend"])
+
+
+def test_dict_provider_layers_first(monkeypatch):
+    monkeypatch.setenv("A", "from-env")
+    mem = DictProvider({"A": "from-memory"})
+    assert mem.available() and mem.get("A") == "from-memory" and mem.get("Z") is None
+    # in a chain, the in-memory layer wins over env (used by record's verify pass)
+    chain = ChainProvider([mem, EnvProvider()])
+    assert chain.get("A") == "from-memory"

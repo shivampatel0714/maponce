@@ -68,6 +68,8 @@ def main(argv=None) -> int:
     rec.add_argument("-f", "--flow", default="flow.yaml")
     rec.add_argument("--model", default=None, help="override MAPONCE_MODEL")
     rec.add_argument("--headless", action="store_true", help="hide the browser window")
+    rec.add_argument("--no-verify", action="store_true",
+                     help="skip the post-record deterministic replay check")
     rec.add_argument("--backends", default=None,
                      help="credential backends for secret fields, e.g. env,windows")
 
@@ -99,7 +101,7 @@ def main(argv=None) -> int:
         backends = [b.strip() for b in args.backends.split(",")] if args.backends else None
         summary = record_flow(args.goal, args.url, args.repo, args.flow,
                               model=args.model, headed=not args.headless,
-                              backends=backends)
+                              backends=backends, verify=not args.no_verify)
         print(json.dumps(summary, indent=2))
         return 0
 
