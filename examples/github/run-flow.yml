@@ -1,0 +1,31 @@
+# Example GitHub Actions workflow for running a maponce flow in CI.
+# Copy to .github/workflows/run-flow.yml in your own repo.
+#
+# GitHub Secrets are housed in the repo (Settings -> Secrets and variables ->
+# Actions), or pushed with `maponce creds set ACME_PASSWORD --backend github`.
+# Here they are mapped into the environment, where maponce's `env` credential
+# backend resolves the `cred:ACME_PASSWORD` reference in the flow. The secret
+# value never appears in the flow YAML, the object repo, or the logs.
+
+name: run-maponce-flow
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * 1"   # every Monday 07:00 UTC
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: playwright install --with-deps chromium
+      - name: Replay the flow (deterministic, 0 tokens)
+        env:
+          # secrets.* -> env; the `env` backend resolves cred:ACME_PASSWORD
+          ACME_PASSWORD: ${{ secrets.ACME_PASSWORD }}
+          MAPONCE_CRED_BACKENDS: env
+        run: maponce run examples/login_flow.yaml -r repo.yaml --no-ai

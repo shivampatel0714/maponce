@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from .credentials import default_provider, resolve_value
 from .healer import resolve
 from .metrics import Metrics
 from .repo import Repo
@@ -27,6 +28,7 @@ def run_flow(page, repo: Repo, flow_path: str | Path, base_url: str | None = Non
     base = base_url or repo.base_url
     metrics = metrics or Metrics()
     ai_client = _ai_client_or_none(allow_ai)
+    creds = default_provider((flow.get("credentials") or {}).get("backends"))
     repo_dirty = False
 
     def target(key: str):
@@ -45,7 +47,8 @@ def run_flow(page, repo: Repo, flow_path: str | Path, base_url: str | None = Non
             if "goto" in step:
                 page.goto(str(step["goto"]).replace("{base}", base))
             elif "fill" in step:
-                target(step["fill"]["object"]).fill(str(step["fill"]["value"]))
+                value = resolve_value(step["fill"]["value"], creds)  # expands cred:NAME
+                target(step["fill"]["object"]).fill(value)
             elif "click" in step:
                 target(step["click"]["object"]).click()
             elif "expect_text" in step:

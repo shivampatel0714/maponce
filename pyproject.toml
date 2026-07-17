@@ -17,6 +17,8 @@ dependencies = [
 
 [project.optional-dependencies]
 ai = ["anthropic>=0.40"]
+creds = ["keyring>=24"]          # Windows Credential Manager backend
+all = ["anthropic>=0.40", "keyring>=24"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]

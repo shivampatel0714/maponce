@@ -30,6 +30,14 @@ def page():
         browser.close()
 
 
+@pytest.fixture(autouse=True)
+def _demo_credential(monkeypatch):
+    # login_flow.yaml references cred:ACME_PASSWORD; the demo site accepts any
+    # password, so we supply one via the env backend to exercise resolution.
+    monkeypatch.setenv("ACME_PASSWORD", "secret123")
+    monkeypatch.setenv("MAPONCE_CRED_BACKENDS", "env")
+
+
 def test_map_and_deterministic_replay_on_v1(page, tmp_path_factory):
     tmp = tmp_path_factory.mktemp("v1")
     page.goto(V1)

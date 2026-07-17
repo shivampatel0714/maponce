@@ -52,9 +52,12 @@ keep the production runtime deterministic and auditable.**
 ## Quickstart
 
 ```bash
-pip install -e ".[ai,dev]"     # or plain `pip install -e .` for the 0-token core
+pip install -e ".[all,dev]"    # ai + creds; or plain `pip install -e .` for the 0-token core
 playwright install chromium
 ```
+
+Extras: `ai` (Claude mapping/healing/recording), `creds` (Windows Credential
+Manager backend). The deterministic core needs neither.
 
 **60-second demo** (bundled site, no API key needed — v2 is a "redesign" that renames every
 id and drops every data-testid the v1 repo depends on):
@@ -66,11 +69,13 @@ cd examples
 maponce map "file:///$(pwd)/demo_site/v1/index.html" -o repo.yaml
 
 # 2. Replay on v1 — every step hits the stored-selector rung. 0 tokens.
-maponce run login_flow.yaml -r repo.yaml
+#    The flow references cred:ACME_PASSWORD; the demo site accepts any password,
+#    so supply one via the env backend (PowerShell: $env:ACME_PASSWORD="demo").
+ACME_PASSWORD=demo maponce run login_flow.yaml -r repo.yaml
 
 # 3. Point the SAME repo at v2 — selectors are all broken; watch them heal
 #    through the free rungs, pass the flow, and write the fixes back.
-maponce run login_flow.yaml -r repo.yaml --base "file:///$(pwd)/demo_site/v2/index.html"
+ACME_PASSWORD=demo maponce run login_flow.yaml -r repo.yaml --base "file:///$(pwd)/demo_site/v2/index.html"
 
 # 4. Token economics
 maponce stats
@@ -82,6 +87,34 @@ With an Anthropic API key (`export ANTHROPIC_API_KEY=...`):
 maponce map <url> -o repo.yaml --ai   # Claude curates the repo (claude-opus-4-8)
 maponce run flow.yaml -r repo.yaml    # AI rung available as the last-resort healer
 ```
+
+## Record mode — AI authors the flow once, code replays it forever
+
+Mapping builds the *object repo*; recording authors the *flow itself*. `maponce
+record` runs Claude in a tool-use loop over a small set of Playwright actions
+(navigate / fill / click / assert). Claude sees a compact digest of the page,
+picks the next action toward your goal, and maponce **executes and records** it —
+every touched element becomes an object, every action becomes a step.
+
+```bash
+maponce record "log in and search orders for 'playwright'" <url> \
+  -r repo.yaml -f flow.yaml --backends env,windows
+# ... then, at 0 tokens, forever:
+maponce run flow.yaml -r repo.yaml
+```
+
+This is the whole thesis as a workflow: **use the LLM at build time, keep the
+runtime deterministic.** The recording is the one-time AI cost the architecture
+is built to amortize; the replay is free.
+
+Secrets are handled at the boundary: when Claude targets a password/secret field
+it sets `is_secret=true` and is given **no value** — maponce injects the real
+value locally (from a credential backend or a hidden prompt) to drive the page,
+and records only `cred:NAME`. The password never reaches the model or the YAML.
+
+> Approach A (AI drives the browser) is what ships today. A `--from-recording`
+> mode (you click through once, AI adds naming/assertions/rules) is the natural
+> next step and reuses the same object-registration path.
 
 ## The healing ladder
 
@@ -120,6 +153,41 @@ objects:
       last_verified: '2026-07-14T22:11:04+00:00'
 ```
 
+## Housing credentials
+
+Flows reference secrets by **name**, never by value. `cred:ACME_PASSWORD` is
+resolved at runtime from a backend chain — the value never lands in the flow
+YAML, the object repo, or the logs.
+
+```yaml
+credentials:
+  backends: [env, windows]     # tried in order; first hit wins
+steps:
+  - fill: { object: password, value: "cred:ACME_PASSWORD" }
+```
+
+| Backend | Where the value lives | Setup |
+|---|---|---|
+| `env` | process environment | `export`/`$env:`; also how GitHub Actions secrets arrive |
+| `windows` | Windows Credential Manager (keyring) | `maponce creds set ACME_PASSWORD` |
+| GitHub Secrets | the repo's Actions secrets | `maponce creds set ACME_PASSWORD --backend github` |
+
+```bash
+maponce creds set ACME_PASSWORD                     # -> Windows Credential Manager (hidden prompt)
+maponce creds set ACME_PASSWORD --backend github    # -> gh secret set (repo Actions secret)
+maponce creds get ACME_PASSWORD                      # reports which backend resolves it; never prints the value
+maponce creds backends                               # show the active chain
+```
+
+GitHub Secrets aren't a separate runtime backend: in CI you map `secrets.NAME`
+into the environment, where the `env` backend resolves it — see
+[`examples/github/run-flow.yml`](examples/github/run-flow.yml). Precedence:
+a flow's `credentials.backends` → `MAPONCE_CRED_BACKENDS` → platform default
+(`env,windows` on Windows, `env` elsewhere). Unavailable backends (e.g. `windows`
+without keyring installed) are dropped from the chain automatically. `maponce`
+never persists a secret itself — storage is delegated to the OS vault or `gh`,
+with the plaintext fed over a hidden prompt / stdin, never argv.
+
 ## Anthropic API usage
 
 The AI layer follows current Claude API best practice:
@@ -128,8 +196,11 @@ The AI layer follows current Claude API best practice:
 - **Prompt caching** — stable system prompts carry `cache_control`; the volatile DOM digest
   rides in the user turn after the cache breakpoint
 - **Structured outputs** — `output_config.format` with a JSON schema; no brittle parsing
-- **Adaptive thinking** for the mapping/healing judgment
-- Scoped context — healing sends the top-K candidate shortlist, not the page
+- **Adaptive thinking** for the mapping/healing/recording judgment
+- **Tool use** — record mode is a tool-use loop (navigate/fill/click/assert); thinking
+  blocks are preserved across turns
+- Scoped context — healing sends the top-K candidate shortlist, not the page; recording
+  sends a trimmed per-turn digest, not the raw DOM
 
 ## Honest limitations
 
