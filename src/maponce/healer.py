@@ -23,9 +23,21 @@ _CANDIDATE_JS = """
   const sel = 'input, button, a, select, textarea, [role], label, h1, h2, h3, [data-testid]';
   return Array.from(document.querySelectorAll(sel)).slice(0, 150).map((el, i) => {
     const labFor = el.id ? document.querySelector(`label[for="${el.id}"]`) : null;
+    const tag = el.tagName.toLowerCase();
+    const type = (el.getAttribute('type') || '').toLowerCase();
+    // Never capture a text-bearing field's live VALUE: it may be a password or
+    // PII, and an element's identity comes from its label/name/placeholder, not
+    // its contents. Buttons/links/headings expose their label via innerText;
+    // submit/button inputs expose theirs via the value attribute.
+    const labelFromValue = tag === 'input' && (type === 'submit' || type === 'button');
+    const text = (el.innerText || (labelFromValue ? el.value : '') || '').trim().slice(0, 80);
+    let html = el.outerHTML.slice(0, 300);
+    if (tag === 'input' || tag === 'textarea') {
+      html = html.replace(/value="[^"]*"/i, 'value="[redacted]"');  // defense in depth
+    }
     return {
       idx: i,
-      tag: el.tagName.toLowerCase(),
+      tag: tag,
       type: el.getAttribute('type') || '',
       id: el.id || '',
       name: el.getAttribute('name') || '',
@@ -33,8 +45,8 @@ _CANDIDATE_JS = """
       placeholder: el.getAttribute('placeholder') || '',
       aria: el.getAttribute('aria-label') || '',
       label: labFor ? labFor.innerText.trim() : '',
-      text: (el.innerText || el.value || '').trim().slice(0, 80),
-      html: el.outerHTML.slice(0, 300),
+      text: text,
+      html: html,
     };
   });
 }

@@ -1,5 +1,9 @@
 # maponce
 
+[![ci](https://github.com/shivampatel0714/maponce/actions/workflows/ci.yml/badge.svg)](https://github.com/shivampatel0714/maponce/actions/workflows/ci.yml)
+![python](https://img.shields.io/badge/python-3.10%2B-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
+
 **AI-built, self-healing page object repositories for Playwright — map once, replay forever.**
 
 AI browser agents re-derive *"where is the submit button?"* on every single run. Each step
@@ -178,6 +182,11 @@ maponce creds set ACME_PASSWORD --backend github    # -> gh secret set (repo Act
 maponce creds get ACME_PASSWORD                      # reports which backend resolves it; never prints the value
 maponce creds backends                               # show the active chain
 ```
+
+**Secrets never reach the model.** In record mode the page digest sent to Claude
+has all text-field values stripped, so a password typed to drive the page can't
+ride along in the next observation — [`tests/test_security.py`](tests/test_security.py)
+asserts a filled password never appears in the digest.
 
 GitHub Secrets aren't a separate runtime backend: in CI you map `secrets.NAME`
 into the environment, where the `env` backend resolves it — see

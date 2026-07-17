@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 from pathlib import Path
 
 import yaml
@@ -160,7 +161,6 @@ class _Recorder:
         raw = self.page.evaluate(_CANDIDATE_JS)
         if role and name:
             try:
-                import re
                 loc = self.page.get_by_role(role, name=re.compile(re.escape(name), re.I))
                 if loc.count() >= 1 and loc.first.is_visible():
                     return loc.first, _best_candidate(raw, name)
